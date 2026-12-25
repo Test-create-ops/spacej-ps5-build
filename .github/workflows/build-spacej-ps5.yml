@@ -1,0 +1,144 @@
+name: Build Space-J PS5 (eboot nostro)
+
+# Compila Space-J per PS5 dai sorgenti con il porter Godot-PS5
+# (SDK homebrew nativo, niente SDK Sony, niente eboot prebuilt).
+# Si lancia a mano: Actions -> questo workflow -> Run workflow.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-spacej-ps5
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # Il massimo consentito da GitHub per un job: 360 minuti.
+    # La prima toolchain da sola puo' richiedere 1-2 ore.
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout del repository (progetto Space-J incluso)
+        uses: actions/checkout@v4
+
+      - name: Libera disco sul runner
+        run: |
+          echo "Disco prima della pulizia:"
+          df -h /
+          # Tool preinstallati che questa build non usa.
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /usr/local/share/boost
+          sudo rm -rf /opt/hostedtoolcache/CodeQL
+          sudo rm -rf /usr/local/lib/node_modules
+          sudo rm -rf /usr/share/swift
+          sudo rm -rf /usr/local/.ghcup
+          sudo docker image prune -af || true
+          echo "Disco dopo la pulizia:"
+          df -h /
+
+      - name: Clona il porter Godot-PS5
+        run: |
+          git clone --depth 1 https://github.com/tibelchior/Godot-PS5.git
+          cd Godot-PS5 && git log --oneline -1
+
+      # build.sh tiene toolchain e sorgenti in due volumi Docker nominati:
+      #   godotps5-toolchain -> /build   (SDK, Mesa/RADV, tool)
+      #   godotps5-work      -> /godot   (sorgenti Godot, build motore)
+      # Qui creiamo quei volumi come bind-mount su cartelle del workspace,
+      # cosi' actions/cache puo' salvarli tra un run e l'altro.
+      # Nota: la cache GitHub ha un limite totale di 10 GB per repo:
+      # potrebbe non bastare per tutto, in quel caso ogni run rifa' la toolchain.
+      - name: Prepara cartelle cache volumi Docker
+        run: |
+          mkdir -p .cache/toolchain .cache/work
+          docker volume create --opt type=none --opt o=bind \
+            --opt device="$GITHUB_WORKSPACE/.cache/toolchain" godotps5-toolchain
+          docker volume create --opt type=none --opt o=bind \
+            --opt device="$GITHUB_WORKSPACE/.cache/work" godotps5-work
+          docker volume ls
+
+      - name: Ripristina cache toolchain
+        id: cache-toolchain
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/toolchain
+          key: godotps5-toolchain-v1-${{ hashFiles('space-j/project.godot') }}
+          restore-keys: |
+            godotps5-toolchain-v1-
+
+      - name: Ripristina cache sorgenti/build Godot
+        id: cache-work
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/work
+          key: godotps5-work-v1-${{ hashFiles('space-j/project.godot') }}
+          restore-keys: |
+            godotps5-work-v1-
+
+      - name: Toolchain PS5 (SDK homebrew + Mesa/RADV) - lunga la prima volta
+        working-directory: Godot-PS5
+        run: |
+          df -h /
+          ./build.sh toolchain
+          df -h /
+          docker system df || true
+
+      # Salva subito la toolchain in cache, anche se un passo dopo fallisce:
+      # e' la parte da 1-2 ore.
+      - name: Salva cache toolchain
+        if: always() && steps.cache-toolchain.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/toolchain
+          key: godotps5-toolchain-v1-${{ hashFiles('space-j/project.godot') }}
+
+      - name: Setup sorgenti Godot
+        working-directory: Godot-PS5
+        run: |
+          ./build.sh setup
+          df -h /
+
+      - name: Compila il motore Godot (GDScript) dai sorgenti
+        working-directory: Godot-PS5
+        run: |
+          ./build.sh engine gdscript
+          df -h /
+
+      - name: Salva cache sorgenti/build Godot
+        if: always() && steps.cache-work.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/work
+          key: godotps5-work-v1-${{ hashFiles('space-j/project.godot') }}
+
+      - name: Crea la cartella titolo Space-J PPSA99902
+        working-directory: Godot-PS5
+        run: |
+          ./build.sh title "$GITHUB_WORKSPACE/space-j" --id PPSA99902 --name "Space-J"
+          echo "Contenuto cartella titolo:"
+          find dist/PPSA99902 -type f | sort
+          du -sh dist/PPSA99902
+          ls -lh dist/PPSA99902/eboot.bin dist/PPSA99902/game.pck
+
+      - name: Carica artifact cartella titolo (eboot nostro)
+        uses: actions/upload-artifact@v4
+        with:
+          name: SpaceJ-PPSA99902-title
+          path: Godot-PS5/dist/PPSA99902
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: In caso di errore, carica quello che c'e' in dist
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SpaceJ-build-parziale
+          path: Godot-PS5/dist
+          if-no-files-found: ignore
+          retention-days: 7

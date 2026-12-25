@@ -1,0 +1,44 @@
+SPACE-J - GreenPixel Games
+==========================
+
+Avvio: apri la cartella in Godot 4.7 (.NET) e premi F5.
+Sequenza: presenter, splash synthwave, caricamento con suono, menu.
+GIOCA: menu fermo 3 secondi, fade-out (musica in fade-out), GIF
+che accelera x1 x2 x4 x8 x16 ogni 2 secondi con suono SF2 che
+raddoppia a ogni velocita', solo effetti visivi, esplosione finale
+visiva + SF2 senza fade-out e senza taglio: l'esplosione si apre
+direttamente sull'inizio dell'obby, la camera sfreccia nella stessa
+direzione del tunnel fino alla partenza e le streaks diventano
+l'ambiente dell'obby.
+VFX nell'obby: particelle neon ambientali lungo il percorso, scia
+neon in corsa/caduta, burst e anelli a salto, atterraggio, respawn,
+checkpoint e traguardo, colonne checkpoint che respirano.
+Obby parkour in prima persona, nessun personaggio, nessun HUD:
+WASD muove, mouse guarda, Spazio salta, Shift corre, R torna
+all'ultimo checkpoint, ESC torna al menu. Percorso a tappe con
+piattaforme, rampe, muri, ostacoli, trave, piattaforme mobili,
+pilastri, scale, barra rotante, checkpoint a cerchio neon,
+partenza e traguardo. Ostacoli dettagliati synthwave: barriere
+con strisce hazard e pendagli neon, muri a pannelli con chevron,
+trave con linea guida, piattaforme mobili con binario guida e
+propulsori a particelle, pilastri ad anelli luminosi, barra
+rotante con anello di pericolo a terra e scie neon alle punte. Cadendo si riparte dall'ultimo checkpoint.
+Salvataggio checkpoint: user://checkpoint.cfg; riaprendo il gioco
+si riparte dall'ultimo checkpoint salvato. Al traguardo il salvataggio
+segna completed=true e azzera il checkpoint per la prossima partita.
+Canzone dell'obby originale in loop (assets/audio/obby_synthwave.mp3),
+composta e renderizzata solo con SF2 GeneralUser GS.
+
+CREDITI E DIRITTI DA VERIFICARE
+-------------------------------
+- GIF tunnel "retro daily glow": presa da Giphy
+  https://giphy.com/gifs/retro-daily-glow-AKrVuS7jX9zdLwh21B
+  (file assets/gif/retro_glow.gif, frame in assets/gif/frames/).
+  ATTENZIONE: e' una GIF di Giphy di un autore terzo. Prima di
+  pubblicare il gioco commercialmente vanno verificati i diritti
+  d'uso o sostituita con una GIF propria.
+- Font Monoton e TASA Orbiter: Google Fonts, licenza SIL OFL 1.1
+  (file in assets/fonts/).
+- Musica e suoni: composizioni originali renderizzate con il
+  SoundFont GeneralUser GS di S. Christian Collins (licenza
+  GeneralUser GS v2.0, uso libero anche commerciale per musica).
